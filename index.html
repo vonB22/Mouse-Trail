@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Mouse Trail</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            font-family: 'Arial', sans-serif;
+           
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            /* cursor: url('./img/pngegg.png') 16 16, auto; */
+            cursor: auto;
+        }
+
+        /* Show cursor over control panel */
+        .control-panel,
+        .control-panel * {
+            cursor: auto !important;
+        }
+
+        .control-group input[type="range"],
+        .control-group input[type="number"],
+        .control-group select,
+        button {
+            cursor: pointer !important;
+        }
+
+        /* UI Control Panel */
+        .control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(20, 20, 40, 0.9);
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid rgba(100, 200, 255, 0.3);
+            color: #00ffff;
+            font-size: 12px;
+            z-index: 100;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            max-width: 280px;
+            box-shadow: 0 8px 32px rgba(0, 255, 255, 0.1);
+        }
+
+        .control-panel h3 {
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 2px solid rgba(100, 200, 255, 0.5);
+            padding-bottom: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 12px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+            color: #00ffff;
+            cursor: default !important;
+        }
+
+        .control-group input[type="range"],
+        .control-group input[type="number"],
+        .control-group select {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid rgba(100, 200, 255, 0.5);
+            background: rgba(30, 30, 50, 0.8);
+            color: #00ffff;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .control-group input[type="range"] {
+            padding: 0;
+            height: 6px;
+            accent-color: #00ffff;
+        }
+
+        .control-group select option {
+            background: #1a1a2e;
+            color: #00ffff;
+        }
+
+        .value-display {
+            display: inline-block;
+            margin-left: 8px;
+            color: #00ff00;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        button {
+            flex: 1;
+            padding: 8px 12px;
+            background: rgba(0, 255, 255, 0.2);
+            border: 1px solid rgba(0, 255, 255, 0.5);
+            color: #00ffff;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 10px;
+        }
+
+        button:hover {
+            background: rgba(0, 255, 255, 0.4);
+            border-color: #00ffff;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        .fps-counter {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 20, 40, 0.9);
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 2px solid rgba(0, 255, 100, 0.3);
+            color: #00ff00;
+            font-size: 12px;
+            font-weight: bold;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 16px rgba(0, 255, 100, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div class="fps-counter">
+        FPS: <span id="fpsValue">60</span>
+    </div>
+
+    <div class="control-panel">
+        <h3>⚙️ Trail Control</h3>
+        
+        <div class="control-group">
+            <label for="spiderCount">Number of Spiders</label>
+            <input type="range" id="spiderCount" min="1" max="10" value="1" title="Number of Spiders" aria-label="Number of Spiders">
+            <span class="value-display" id="spiderCountValue">1</span>
+        </div>
+
+        <div class="control-group">
+            <label for="legCount">Legs per Spider</label>
+            <input type="range" id="legCount" min="3" max="8" value="4" title="Legs per Spider" aria-label="Legs per Spider">
+            <span class="value-display" id="legCountValue">4</span>
+        </div>
+
+        <div class="control-group">
+            <label for="trailLength">Trail Length</label>
+            <input type="range" id="trailLength" min="50" max="500" value="333" step="50" title="Trail Length" aria-label="Trail Length">
+            <span class="value-display" id="trailLengthValue">333</span>
+        </div>
+
+        <div class="control-group">
+            <label for="speedMultiplier">Speed Multiplier</label>
+            <input type="range" id="speedMultiplier" min="0.5" max="3" value="1" step="0.1" title="Speed Multiplier" aria-label="Speed Multiplier">
+            <span class="value-display" id="speedMultiplierValue">1x</span>
+        </div>
+
+        <div class="control-group">
+            <label for="colorScheme">Color Scheme</label>
+            <select id="colorScheme" title="Color Scheme" aria-label="Color Scheme">
+                <option value="cyan">Cyan Trail</option>
+                <option value="rainbow">Rainbow</option>
+                <option value="neon">Neon</option>
+                <option value="green">Matrix Green</option>
+                <option value="fire">Fire</option>
+            </select>
+        </div>
+
+        <div class="button-group">
+            <button id="resetButton">Reset</button>
+            <button id="toggleButton">Pause</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Interactive Mouse Trail System
+         * Advanced particle effects with real-time customization
+         */
+
+        // ============ CONFIGURATION & STATE ============
+        const mousePosition = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+        const appState = {
+            spiderCount: 1,
+            legCount: 4,
+            trailLength: 333,
+            speedMultiplier: 1,
+            colorScheme: 'cyan',
+            isPaused: false,
+            fps: 0,
+            frameCount: 0,
+            lastTime: performance.now()
+        };
+
+        // ============ COLOR SCHEMES ============
+        const colorSchemes = {
+            cyan: {
+                primary: '#00ffff',
+                secondary: '#0088ff',
+                glow: 'rgba(0, 255, 255, 0.5)'
+            },
+            rainbow: {
+                primary: '#ff00ff',
+                secondary: '#00ff00',
+                glow: 'rgba(255, 0, 255, 0.5)'
+            },
+            neon: {
+                primary: '#ff00ff',
+                secondary: '#00ff00',
+                glow: 'rgba(255, 0, 255, 0.4)'
+            },
+            green: {
+                primary: '#00ff00',
+                secondary: '#008800',
+                glow: 'rgba(0, 255, 0, 0.3)'
+            },
+            fire: {
+                primary: '#ff6600',
+                secondary: '#ffff00',
+                glow: 'rgba(255, 100, 0, 0.5)'
+            }
+        };
+
+        // ============ EVENT LISTENERS ============
+        window.addEventListener("mousemove", (event) => {
+            mousePosition.x = event.clientX;
+            mousePosition.y = event.clientY;
+        });
+
+        window.addEventListener("mouseleave", () => {
+            mousePosition.x = -1000;
+            mousePosition.y = -1000;
+        });
+
+        // ============ UI CONTROL LISTENERS ============
+        document.getElementById('spiderCount').addEventListener('input', (e) => {
+            appState.spiderCount = parseInt(e.target.value);
+            document.getElementById('spiderCountValue').textContent = appState.spiderCount;
+            InteractiveTrailSystem.reinitialize();
+        });
+
+        document.getElementById('legCount').addEventListener('input', (e) => {
+            appState.legCount = parseInt(e.target.value);
+            document.getElementById('legCountValue').textContent = appState.legCount;
+            InteractiveTrailSystem.reinitialize();
+        });
+
+        document.getElementById('trailLength').addEventListener('input', (e) => {
+            appState.trailLength = parseInt(e.target.value);
+            document.getElementById('trailLengthValue').textContent = appState.trailLength;
+            InteractiveTrailSystem.reinitialize();
+        });
+
+        document.getElementById('speedMultiplier').addEventListener('input', (e) => {
+            appState.speedMultiplier = parseFloat(e.target.value);
+            document.getElementById('speedMultiplierValue').textContent = appState.speedMultiplier.toFixed(1) + 'x';
+        });
+
+        document.getElementById('colorScheme').addEventListener('change', (e) => {
+            appState.colorScheme = e.target.value;
+            InteractiveTrailSystem.updateColorScheme();
+        });
+
+        document.getElementById('resetButton').addEventListener('click', () => {
+            InteractiveTrailSystem.reset();
+        });
+
+        document.getElementById('toggleButton').addEventListener('click', (e) => {
+            appState.isPaused = !appState.isPaused;
+            e.target.textContent = appState.isPaused ? 'Resume' : 'Pause';
+        });
+
+        // ============ MAIN TRAIL SYSTEM ============
+        class InteractiveTrailSystem {
+            static canvas;
+            static context;
+            static canvasWidth = 0;
+            static canvasHeight = 0;
+            static spiderTrails = [];
+            static animationFrameId;
+            static particlePool = [];
+            static maxParticles = 5000;
+
+            static init() {
+                InteractiveTrailSystem.canvas = document.getElementById('canvas');
+                InteractiveTrailSystem.context = InteractiveTrailSystem.canvas.getContext("2d", { 
+                    alpha: true, 
+                    willReadFrequently: false 
+                });
+                InteractiveTrailSystem.resizeCanvas();
+                InteractiveTrailSystem.initializeParticlePool();
+                InteractiveTrailSystem.clear();
+                InteractiveTrailSystem.createSpiders();
+                InteractiveTrailSystem.startAnimation();
+            }
+
+            static resizeCanvas() {
+                InteractiveTrailSystem.canvasWidth = InteractiveTrailSystem.canvas.width = window.innerWidth;
+                InteractiveTrailSystem.canvasHeight = InteractiveTrailSystem.canvas.height = window.innerHeight;
+            }
+
+            static initializeParticlePool() {
+                InteractiveTrailSystem.particlePool = [];
+                for (let i = 0; i < InteractiveTrailSystem.maxParticles; i++) {
+                    InteractiveTrailSystem.particlePool.push({
+                        x: 0, y: 0, vx: 0, vy: 0,
+                        alpha: 1, size: 0, lifetime: 0, age: 0
+                    });
+                }
+            }
+
+            static createSpiders() {
+                InteractiveTrailSystem.spiderTrails = [];
+                for (let i = 0; i < appState.spiderCount; i++) {
+                    InteractiveTrailSystem.spiderTrails.push(InteractiveTrailSystem.createSpider(i));
+                }
+            }
+
+            static createSpider(index) {
+                const trailPoints = InteractiveTrailSystem.createArray(
+                    appState.trailLength,
+                    () => ({
+                        x: InteractiveTrailSystem.randomRange(0, InteractiveTrailSystem.canvasWidth),
+                        y: InteractiveTrailSystem.randomRange(0, InteractiveTrailSystem.canvasHeight),
+                        length: 0,
+                        radius: 0,
+                        hue: (index * 360 / appState.spiderCount) % 360
+                    })
+                );
+
+                const legDirections = InteractiveTrailSystem.createArray(
+                    appState.legCount,
+                    (i) => ({
+                        x: Math.cos((i / appState.legCount) * Math.PI * 2),
+                        y: Math.sin((i / appState.legCount) * Math.PI * 2)
+                    })
+                );
+
+                let spiderX = InteractiveTrailSystem.randomRange(0, InteractiveTrailSystem.canvasWidth);
+                let spiderY = InteractiveTrailSystem.randomRange(0, InteractiveTrailSystem.canvasHeight);
+                let legRadius = InteractiveTrailSystem.canvasWidth / InteractiveTrailSystem.randomRange(100, 150);
+
+                const renderPoint = (point) => {
+                    legDirections.forEach((legDir) => {
+                        if (!point.length) return;
+                        InteractiveTrailSystem.drawTrailLine(
+                            InteractiveTrailSystem.lerp(
+                                spiderX + legDir.x * legRadius,
+                                point.x,
+                                point.length * point.length
+                            ),
+                            InteractiveTrailSystem.lerp(
+                                spiderY + legDir.y * legRadius,
+                                point.y,
+                                point.length * point.length
+                            ),
+                            spiderX + legDir.x * legRadius,
+                            spiderY + legDir.y * legRadius,
+                            point
+                        );
+                    });
+                    InteractiveTrailSystem.drawParticle(point.x, point.y, point.radius, point.hue);
+                };
+
+                return {
+                    update(timeElapsed) {
+                        // Follow mouse with easing
+                        const dx = mousePosition.x - spiderX;
+                        const dy = mousePosition.y - spiderY;
+                        const easing = 0.08 * appState.speedMultiplier;
+                        spiderX += dx * easing;
+                        spiderY += dy * easing;
+
+                        let activePointCount = 0;
+                        trailPoints.forEach((point) => {
+                            const pointDx = point.x - spiderX;
+                            const pointDy = point.y - spiderY;
+                            const distance = Math.hypot(pointDx, pointDy);
+                            
+                            let pointRadius = Math.min(2.5, InteractiveTrailSystem.canvasWidth / distance / 5);
+                            const isNearSpider = distance < InteractiveTrailSystem.canvasWidth / 10 && activePointCount++ < 8;
+                            
+                            const lengthDelta = isNearSpider ? 0.1 : -0.1;
+                            if (isNearSpider) pointRadius *= 1.5;
+                            
+                            point.radius = pointRadius;
+                            point.length = Math.max(0, Math.min(point.length + lengthDelta, 1));
+                            renderPoint(point);
+                        });
+                    }
+                };
+            }
+
+            static clear() {
+                if (InteractiveTrailSystem.animationFrameId) {
+                    cancelAnimationFrame(InteractiveTrailSystem.animationFrameId);
+                }
+                InteractiveTrailSystem.spiderTrails = [];
+            }
+
+            static startAnimation() {
+                const animate = () => {
+                    if (!appState.isPaused) {
+                        // Clear canvas with fade effect
+                        const scheme = colorSchemes[appState.colorScheme];
+                        InteractiveTrailSystem.context.fillStyle = "rgba(10, 10, 20, 0.15)";
+                        InteractiveTrailSystem.context.fillRect(0, 0, InteractiveTrailSystem.canvasWidth, InteractiveTrailSystem.canvasHeight);
+
+                        const currentTime = performance.now() / 1000;
+                        InteractiveTrailSystem.spiderTrails.forEach((spider) => spider.update(currentTime));
+                    }
+
+                    // Update FPS
+                    appState.frameCount++;
+                    const now = performance.now();
+                    if (now - appState.lastTime >= 1000) {
+                        appState.fps = appState.frameCount;
+                        appState.frameCount = 0;
+                        appState.lastTime = now;
+                        document.getElementById('fpsValue').textContent = appState.fps;
+                    }
+
+                    InteractiveTrailSystem.animationFrameId = requestAnimationFrame(animate);
+                };
+                animate();
+            }
+
+            static drawParticle(x, y, radius, hue) {
+                const scheme = colorSchemes[appState.colorScheme];
+                
+                if (appState.colorScheme === 'rainbow') {
+                    InteractiveTrailSystem.context.fillStyle = `hsl(${hue + performance.now() / 10}, 100%, 50%)`;
+                } else if (appState.colorScheme === 'neon') {
+                    const intensity = Math.sin(performance.now() / 500) * 0.5 + 0.5;
+                    InteractiveTrailSystem.context.fillStyle = `rgba(255, 0, 255, ${intensity})`;
+                } else {
+                    InteractiveTrailSystem.context.fillStyle = scheme.primary;
+                }
+
+                InteractiveTrailSystem.context.beginPath();
+                InteractiveTrailSystem.context.ellipse(x, y, radius, radius, 0, 0, Math.PI * 2);
+                InteractiveTrailSystem.context.fill();
+
+                // Glow effect
+                InteractiveTrailSystem.context.strokeStyle = scheme.glow;
+                InteractiveTrailSystem.context.lineWidth = 0.5;
+                InteractiveTrailSystem.context.stroke();
+            }
+
+            static drawTrailLine(x0, y0, x1, y1, point) {
+                const scheme = colorSchemes[appState.colorScheme];
+                InteractiveTrailSystem.context.strokeStyle = scheme.secondary;
+                InteractiveTrailSystem.context.lineWidth = 1.2;
+                InteractiveTrailSystem.context.globalAlpha = point.length * 0.8;
+                InteractiveTrailSystem.context.beginPath();
+                InteractiveTrailSystem.context.moveTo(x0, y0);
+                InteractiveTrailSystem.context.lineTo(x1, y1);
+                InteractiveTrailSystem.context.stroke();
+                InteractiveTrailSystem.context.globalAlpha = 1;
+            }
+
+            // ============ UTILITY METHODS ============
+            static createArray(length, mapFunction) {
+                return [...Array(length)].map((_, i) => mapFunction(i));
+            }
+
+            static lerp(start, end, time) {
+                return start + (end - start) * time;
+            }
+
+            static randomRange(min = 0, max = 1) {
+                return Math.random() * (max - min) + min;
+            }
+
+            static reinitialize() {
+                InteractiveTrailSystem.clear();
+                InteractiveTrailSystem.createSpiders();
+                InteractiveTrailSystem.startAnimation();
+            }
+
+            static updateColorScheme() {
+                // Color scheme is updated automatically during render
+            }
+
+            static reset() {
+                appState.spiderCount = 1;
+                appState.legCount = 4;
+                appState.trailLength = 333;
+                appState.speedMultiplier = 1;
+                appState.colorScheme = 'cyan';
+                appState.isPaused = false;
+
+                document.getElementById('spiderCount').value = 1;
+                document.getElementById('legCount').value = 4;
+                document.getElementById('trailLength').value = 333;
+                document.getElementById('speedMultiplier').value = 1;
+                document.getElementById('colorScheme').value = 'cyan';
+                document.getElementById('toggleButton').textContent = 'Pause';
+
+                document.getElementById('spiderCountValue').textContent = '1';
+                document.getElementById('legCountValue').textContent = '4';
+                document.getElementById('trailLengthValue').textContent = '333';
+                document.getElementById('speedMultiplierValue').textContent = '1x';
+
+                InteractiveTrailSystem.reinitialize();
+            }
+        }
+
+        // ============ INITIALIZATION ============
+        window.addEventListener('resize', () => {
+            InteractiveTrailSystem.resizeCanvas();
+            InteractiveTrailSystem.reinitialize();
+        });
+
+        // Start the application
+        InteractiveTrailSystem.init();
+    </script>
+</body>
+</html>
